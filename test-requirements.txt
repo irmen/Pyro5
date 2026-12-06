@@ -1,4 +1,4 @@
 build
-serpent>=1.41
-msgpack>=0.5.2
+serpent>=1.43
+msgpack>=1.0.5
 pytest

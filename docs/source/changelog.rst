@@ -2,6 +2,13 @@
 Change Log
 **********
 
+**Pyro 5.18**
+
+- Fixed response annotations set by a failed call leaking into the next response on the same server thread (issue #119).
+- Removed Python 3.10 from the support list (it is EOL). Now supported on Python 3.11 or newer, and Python 3.15 was added to the test matrix.
+- Updated the minimum serpent version to 1.43 and the minimum test dependency msgpack to 1.0.5 (first release with Python 3.11 wheels), and updated the GitHub Actions used by CI.
+
+
 **Pyro 5.17**
 
 - Fixed slow ``locate_ns()`` on Windows: skipped reverse DNS lookup of 127.0.1.1 which caused 5+ second delays due to DNS timeout.

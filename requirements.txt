@@ -1,1 +1,1 @@
-serpent>=1.41
+serpent>=1.43
