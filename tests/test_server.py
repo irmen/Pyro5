@@ -118,6 +118,16 @@ class ServerTestObject(object):
         return self.items[item]
 
 
+@Pyro5.server.expose
+class LeakTestObject(object):
+    def boom(self):
+        Pyro5.callcontext.current_context.response_annotations["LEAK"] = b"yes"
+        raise ValueError("bang")
+
+    def ok(self):
+        return 1
+
+
 class NotEverythingExposedClass(object):
     def __init__(self, name):
         self.name = name
@@ -640,6 +650,15 @@ class TestServerThreadNoTimeout:
         assert p2._pyroUri.protocol == "PYRO"
         p1._pyroRelease()
         p2._pyroRelease()
+
+    def testNoAnnotationLeakAfterFailedCall(self):
+        # annotations set by a failed call must not leak into the next response (issue #119)
+        uri = self.daemon.register(LeakTestObject, "leaker")
+        with Pyro5.client.Proxy(uri) as p:
+            with pytest.raises(ValueError):
+                p.boom()
+            assert p.ok() == 1
+            assert "LEAK" not in Pyro5.callcontext.current_context.response_annotations
 
     def testReconnectAndCompression(self):
         # try reconnects

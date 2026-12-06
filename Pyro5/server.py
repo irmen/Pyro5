@@ -360,6 +360,8 @@ class Daemon(object):
             msgtype = protocol.MSG_CONNECTFAIL
         # We need a minimal amount of response data or the socket will remain blocked
         # on some systems... (messages smaller than 40 bytes)
+        # don't leak annotations from an earlier call on this thread into the handshake response
+        current_context.response_annotations = {}
         msg = protocol.SendingMessage(msgtype, 0, msg_seq, serializer_id, data, annotations=self.__annotations())
         if config.LOGWIRE:
             protocol.log_wiredata(log, "daemon handshake response", msg)
@@ -406,6 +408,10 @@ class Daemon(object):
                 current_context.correlation_id = uuid.UUID(bytes=msg.corr_id)
             else:
                 current_context.correlation_id = uuid.uuid4()
+            # each request starts with clean response annotations, otherwise annotations
+            # set by an earlier call on this thread (failed, oneway, ping) would leak
+            # into this response (only the success path used to clear them)
+            current_context.response_annotations = {}
             if config.LOGWIRE:
                 protocol.log_wiredata(log, "daemon wiredata received", msg)
             if msg.type == protocol.MSG_PING:
