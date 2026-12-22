@@ -202,17 +202,21 @@ class TestDaemon:
             d.register(o1)  # with empty-string _pyroId register should work
 
     def testRegisterInstanceAndClass(self):
+        # registering a class sets Pyro attributes on it; use a local class so MyObj stays clean
+        class LocalObj(MyObj):
+            pass
+
         with Pyro5.server.Daemon(port=0) as d:
-            o1 = MyObj("object1")
-            o2 = MyObj("object2")
-            d.register(MyObj)
+            o1 = LocalObj("object1")
+            o2 = LocalObj("object2")
+            d.register(LocalObj)
             d.register(o1)
             d.register(o2)
             with pytest.raises(DaemonError) as x:
                 d.register(o2)
             assert str(x.value) == "object or class already has a Pyro id"
             with pytest.raises(DaemonError) as x:
-                d.register(MyObj)
+                d.register(LocalObj)
             assert str(x.value) == "object or class already has a Pyro id"
 
     def testRegisterTwiceForced(self):
