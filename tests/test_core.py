@@ -360,6 +360,13 @@ class TestCore:
         assert hash(p2) == hash(p3)
         assert p1 != 42
 
+    def testUriHashPyrometa(self):
+        a = Pyro5.core.URI("PYROMETA:foo,bar@localhost")
+        b = Pyro5.core.URI("PYROMETA:bar,foo@localhost")
+        assert a == b
+        assert hash(a) == hash(b)
+        assert len({a, b}) == 1
+
     def testLocation(self):
         assert Pyro5.core.URI.isUnixsockLocation("./u:name")
         assert not(Pyro5.core.URI.isUnixsockLocation("./p:name"))
