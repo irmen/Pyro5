@@ -134,7 +134,8 @@ class URI(object):
         return not self.__eq__(other)
 
     def __hash__(self):
-        return hash(self.__getstate__())
+        obj = frozenset(self.object) if isinstance(self.object, set) else self.object
+        return hash((self.protocol, obj, self.sockname, self.host, self.port))
 
     def __getstate__(self):
         return self.protocol, self.object, self.sockname, self.host, self.port
