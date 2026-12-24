@@ -183,6 +183,10 @@ class TestCore:
         with pytest.raises(Pyro5.errors.PyroError) as e:
             Pyro5.core.URI("pyro:12345@[must_be_numeric_here]:4444")
         assert str(e.value) == "invalid ipv6 address: the part between brackets must be a numeric ipv6 address"
+        with pytest.raises(Pyro5.errors.PyroError):
+            Pyro5.core.URI("pyro:12345@[::1]:4444abc")
+        with pytest.raises(Pyro5.errors.PyroError):
+            Pyro5.core.URI("pyro:12345@[::1]garbage")
 
     def testUriParsingPyroname(self):
         p = Pyro5.core.URI("PYRONAME:objectname")
