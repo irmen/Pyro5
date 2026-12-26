@@ -658,3 +658,43 @@ class TestOfflineNameServerTestsSqlStorage(TestOfflineNameServer):
         import glob
         for file in glob.glob("pyro-test.sqlite*"):
             os.remove(file)
+
+    def testConnectionsClosed(self, tmp_path, monkeypatch):
+        import sqlite3
+        conns = []
+        orig_connect = sqlite3.connect
+
+        def tracking_connect(*args, **kwargs):
+            conn = orig_connect(*args, **kwargs)
+            conns.append(conn)
+            return conn
+
+        monkeypatch.setattr(sqlite3, "connect", tracking_connect)
+        dbfile = str(tmp_path / "conn-close.sqlite")
+        storage = Pyro5.nameserver.SqlStorage(dbfile)
+        storage["obj1"] = ("PYRO:obj1@localhost:1111", {"tag1", "tag2"})
+        storage["obj2"] = ("PYRO:obj2@localhost:2222", {"tag2"})
+        assert storage["obj1"][0] == "PYRO:obj1@localhost:1111"
+        with pytest.raises(KeyError):
+            _ = storage["missing"]
+        with pytest.raises(NamingError):
+            storage["bad"] = (None, None)
+        assert len(storage) == 2
+        assert "obj1" in storage
+        assert set(iter(storage)) == {"obj1", "obj2"}
+        assert "obj1" in storage.optimized_prefix_list("obj")
+        assert "obj1" in storage.optimized_prefix_list("obj", return_metadata=True)
+        assert "obj1" in storage.optimized_metadata_search(metadata_all={"tag1", "tag2"})
+        assert "obj2" in storage.optimized_metadata_search(metadata_any={"tag2"}, return_metadata=True)
+        assert set(storage.everything()) == {"obj1", "obj2"}
+        assert set(storage.everything(return_metadata=True)) == {"obj1", "obj2"}
+        del storage["obj1"]
+        storage.remove_items(["obj2"])
+        storage.clear()
+        storage.close()
+
+        assert len(conns) >= 13
+        for conn in conns:
+            with pytest.raises(sqlite3.ProgrammingError):
+                conn.execute("SELECT 1")
+        os.remove(dbfile)
