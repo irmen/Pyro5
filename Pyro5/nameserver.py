@@ -72,7 +72,7 @@ class SqlStorage(MutableMapping):
         if dbfile == ":memory:":
             raise ValueError("We don't support the sqlite :memory: database type. Just use the default volatile in-memory store.")
         self.dbfile = dbfile
-        with sqlite3.connect(dbfile) as db:
+        with self._connect() as db:
             db.execute("PRAGMA foreign_keys=ON")
             try:
                 db.execute("SELECT COUNT(*) FROM pyro_names").fetchone()
@@ -90,6 +90,12 @@ class SqlStorage(MutableMapping):
                     db.execute("INSERT INTO pyro_names(name, uri) SELECT name, uri FROM pyro_names_old")
                     db.execute("DROP TABLE pyro_names_old")
             db.commit()
+
+    @contextlib.contextmanager
+    def _connect(self, **kwargs):
+        with contextlib.closing(sqlite3.connect(self.dbfile, **kwargs)) as db:
+            with db:
+                yield db
 
     def _create_schema(self, db):
         db.execute("""CREATE TABLE pyro_names
@@ -110,7 +116,7 @@ class SqlStorage(MutableMapping):
 
     def __getitem__(self, item):
         try:
-            with sqlite3.connect(self.dbfile) as db:
+            with self._connect() as db:
                 result = db.execute("SELECT id, uri FROM pyro_names WHERE name=?", (item,)).fetchone()
                 if result:
                     dbid, uri = result
@@ -124,7 +130,7 @@ class SqlStorage(MutableMapping):
     def __setitem__(self, key, value):
         uri, metadata = value
         try:
-            with sqlite3.connect(self.dbfile) as db:
+            with self._connect() as db:
                 cursor = db.cursor()
                 cursor.execute("PRAGMA foreign_keys=ON")
                 dbid = cursor.execute("SELECT id FROM pyro_names WHERE name=?", (key,)).fetchone()
@@ -144,21 +150,21 @@ class SqlStorage(MutableMapping):
 
     def __len__(self):
         try:
-            with sqlite3.connect(self.dbfile) as db:
+            with self._connect() as db:
                 return db.execute("SELECT count(*) FROM pyro_names").fetchone()[0]
         except sqlite3.DatabaseError as e:
             raise NamingError("sqlite error in len: " + str(e))
 
     def __contains__(self, item):
         try:
-            with sqlite3.connect(self.dbfile) as db:
+            with self._connect() as db:
                 return db.execute("SELECT EXISTS(SELECT 1 FROM pyro_names WHERE name=? LIMIT 1)", (item,)).fetchone()[0]
         except sqlite3.DatabaseError as e:
             raise NamingError("sqlite error in contains: " + str(e))
 
     def __delitem__(self, key):
         try:
-            with sqlite3.connect(self.dbfile) as db:
+            with self._connect() as db:
                 db.execute("PRAGMA foreign_keys=ON")
                 dbid = db.execute("SELECT id FROM pyro_names WHERE name=?", (key,)).fetchone()
                 if dbid:
@@ -171,7 +177,7 @@ class SqlStorage(MutableMapping):
 
     def __iter__(self):
         try:
-            with sqlite3.connect(self.dbfile) as db:
+            with self._connect() as db:
                 result = db.execute("SELECT name FROM pyro_names")
                 return iter([n[0] for n in result.fetchall()])
         except sqlite3.DatabaseError as e:
@@ -179,19 +185,19 @@ class SqlStorage(MutableMapping):
 
     def clear(self):
         try:
-            with sqlite3.connect(self.dbfile) as db:
+            with self._connect() as db:
                 db.execute("PRAGMA foreign_keys=ON")
                 db.execute("DELETE FROM pyro_metadata")
                 db.execute("DELETE FROM pyro_names")
                 db.commit()
-            with sqlite3.connect(self.dbfile, isolation_level=None) as db:
+            with self._connect(isolation_level=None) as db:
                 db.execute("VACUUM")  # this cannot run inside a transaction.
         except sqlite3.DatabaseError as e:
             raise NamingError("sqlite error in clear: " + str(e))
 
     def optimized_prefix_list(self, prefix, return_metadata=False):
         try:
-            with sqlite3.connect(self.dbfile) as db:
+            with self._connect() as db:
                 names = {}
                 if return_metadata:
                     for dbid, name, uri in db.execute("SELECT id, name, uri FROM pyro_names WHERE name LIKE ?", (prefix + '%',)).fetchall():
@@ -210,7 +216,7 @@ class SqlStorage(MutableMapping):
 
     def optimized_metadata_search(self, metadata_all=None, metadata_any=None, return_metadata=False):
         try:
-            with sqlite3.connect(self.dbfile) as db:
+            with self._connect() as db:
                 if metadata_any:
                     # any of the given metadata
                     params = list(metadata_any)
@@ -236,7 +242,7 @@ class SqlStorage(MutableMapping):
 
     def remove_items(self, items):
         try:
-            with sqlite3.connect(self.dbfile) as db:
+            with self._connect() as db:
                 db.execute("PRAGMA foreign_keys=ON")
                 for item in items:
                     dbid = db.execute("SELECT id FROM pyro_names WHERE name=?", (item,)).fetchone()
@@ -250,7 +256,7 @@ class SqlStorage(MutableMapping):
 
     def everything(self, return_metadata=False):
         try:
-            with sqlite3.connect(self.dbfile) as db:
+            with self._connect() as db:
                 names = {}
                 if return_metadata:
                     for dbid, name, uri in db.execute("SELECT id, name, uri FROM pyro_names").fetchall():
