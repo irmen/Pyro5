@@ -548,6 +548,8 @@ class AutoCleaner(threading.Thread):
                     continue
                 try:
                     uri_obj = core.URI(uri)
+                    if not uri_obj.host:
+                        continue   # no tcp address to check (unix domain socket, or PYRONAME without location)
                     timeout = config.COMMTIMEOUT or 5
                     sock = socketutil.create_socket(connect=(uri_obj.host, uri_obj.port), timeout=timeout)
                     sock.close()

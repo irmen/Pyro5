@@ -226,6 +226,31 @@ class TestNameServer:
             config.NS_AUTOCLEAN = 0.0
             config.COMMTIMEOUT = 0.0
 
+    @pytest.mark.network
+    def testAutoCleanUriWithoutHost(self):
+        try:
+            config.NS_AUTOCLEAN = 0.2
+            config.COMMTIMEOUT = 0.5
+            Pyro5.nameserver.AutoCleaner.max_unreachable_time = 1
+            Pyro5.nameserver.AutoCleaner.loop_delay = 0.5
+            Pyro5.nameserver.AutoCleaner.override_autoclean_min = True
+            with Pyro5.nameserver.NameServerDaemon(port=0) as ns:
+                ns.nameserver.register("test.unixsocket", "PYRO:test@./u:pyro-test.sock")
+                ns.nameserver.register("test.byname", "PYRONAME:test")
+                ns.nameserver.register("test.gone", "PYRO:test@localhost:59999")
+                time.sleep(4)
+                assert ns.cleaner_thread.is_alive()
+                names = ns.nameserver.list()
+                assert "test.gone" not in names
+                assert "test.unixsocket" in names
+                assert "test.byname" in names
+        finally:
+            Pyro5.nameserver.AutoCleaner.override_autoclean_min = False
+            Pyro5.nameserver.AutoCleaner.max_unreachable_time = 20
+            Pyro5.nameserver.AutoCleaner.loop_delay = 2
+            config.NS_AUTOCLEAN = 0.0
+            config.COMMTIMEOUT = 0.0
+
 
 class TestNameServer0000:
     def setup_method(self):
