@@ -196,11 +196,13 @@ def resolve(uri: Union[str, URI], delay_time: float = 0.0) -> URI:
         return uri
     log.debug("resolving %s", uri)
     from . import nameserver   # doing it here to avoid circular import issues
+    # a unix domain socket location is in sockname, not in host
+    ns_location = uri.location if uri.sockname else uri.host
     if uri.protocol == "PYRONAME":
-        with locate_ns(uri.host, uri.port) as ns:
+        with locate_ns(ns_location, uri.port) as ns:
             return nameserver.lookup(ns, uri.object, delay_time)
     elif uri.protocol == "PYROMETA":
-        with locate_ns(uri.host, uri.port) as ns:
+        with locate_ns(ns_location, uri.port) as ns:
             candidates = nameserver.yplookup(ns, uri.object, None, False, delay_time)
             if candidates:
                 candidate = random.choice(list(candidates.values()))
