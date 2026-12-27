@@ -340,6 +340,18 @@ class TestOfflineNameServer:
         assert Pyro5.core.NAMESERVER_NAME in ns.list()
         ns.storage.close()
 
+    def testPrefixIsLiteral(self):
+        ns = Pyro5.nameserver.NameServer(storageProvider=self.storageProvider)
+        self.clearStorage()
+        for name in ["test_1", "Test_1", "testX1", "test%1"]:
+            ns.register(name, "PYRO:obj@host:555")
+        assert list(ns.list(prefix="test_")) == ["test_1"]
+        assert list(ns.list(prefix="test_", return_metadata=True)) == ["test_1"]
+        assert list(ns.list(prefix="test%")) == ["test%1"]
+        assert ns.remove(prefix="test_") == 1
+        assert sorted(ns.list()) == ["Test_1", "test%1", "testX1"]
+        ns.storage.close()
+
     def testUnicodeNames(self):
         ns = Pyro5.nameserver.NameServer(storageProvider=self.storageProvider)
         self.clearStorage()
