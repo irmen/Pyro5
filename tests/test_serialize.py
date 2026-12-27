@@ -6,8 +6,10 @@ Pyro - Python Remote Objects.  Copyright by Irmen de Jong (irmen@razorvine.net).
 import array
 import collections
 import copy
+import datetime
 import logging
 import math
+import sys
 import uuid
 import pytest
 import Pyro5.errors
@@ -129,6 +131,14 @@ if "msgpack" in Pyro5.serializers.serializers:
             if code == self.CUSTOM_EXT_CODE:
                 return Thing(int(data))
             return super().ext_hook(code, data)
+
+    @pytest.mark.parametrize("size", [4, 8])
+    def test_msgpack_date_from_other_platform(size):
+        # a date is sent as a native C long: 4 bytes from Windows, 8 bytes from 64-bit Linux
+        day = datetime.date(2026, 12, 27)
+        payload = day.toordinal().to_bytes(size, sys.byteorder)
+        data = msgpack.packb(msgpack.ExtType(0x33, payload), use_bin_type=True)
+        assert Pyro5.serializers.serializers["msgpack"].loads(data) == day
 
     class TestMsgpackExtHookLoadsCall:
         """Regression: MsgpackSerializer.loadsCall must honor ext_hook so

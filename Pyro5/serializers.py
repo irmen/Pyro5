@@ -13,6 +13,7 @@ import datetime
 import decimal
 import numbers
 import inspect
+import sys
 import marshal
 import json
 import serpent
@@ -469,7 +470,8 @@ class MsgpackSerializer(SerializerBase):
         if code == 0x32:
             return datetime.datetime.fromtimestamp(struct.unpack("d", data)[0])
         if code == 0x33:
-            return datetime.date.fromordinal(struct.unpack("l", data)[0])
+            # the sender packs a native C long, which is 4 or 8 bytes depending on its platform
+            return datetime.date.fromordinal(int.from_bytes(data, sys.byteorder, signed=True))
         raise errors.SerializeError("invalid ext code for msgpack: " + str(code))
 
     @classmethod
