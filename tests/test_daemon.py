@@ -4,6 +4,7 @@ Tests for the daemon.
 Pyro - Python Remote Objects.  Copyright by Irmen de Jong (irmen@razorvine.net).
 """
 
+import gc
 import logging
 import time
 import socket
@@ -231,6 +232,23 @@ class TestDaemon:
             d.register(o1, "newname", force=True)
             assert o1._pyroId == "newname"
             assert "newname" in d.objectsById
+
+    def testWeakFinalizerKeepsReplacement(self):
+        class LocalObj:
+            pass
+
+        with Pyro5.server.Daemon(port=0) as d:
+            replacements = {"forced": LocalObj(), "reused": LocalObj()}
+            first = {"forced": LocalObj(), "reused": LocalObj()}
+            d.register(first["forced"], "forced", weak=True)
+            d.register(replacements["forced"], "forced", force=True)
+            d.register(first["reused"], "reused", weak=True)
+            d.unregister("reused")
+            d.register(replacements["reused"], "reused")
+            first.clear()
+            gc.collect()
+            assert d.objectsById.get("forced") is replacements["forced"]
+            assert d.objectsById.get("reused") is replacements["reused"]
 
     def testRegisterEtc(self):
         with Pyro5.server.Daemon(port=0) as d:
