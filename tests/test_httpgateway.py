@@ -134,6 +134,18 @@ class TestHttpGateway:
         params = Pyro5.utils.httpgateway.singlyfy_parameters(multiparams)
         assert checkparams == params
 
+    def test_blankParameterIsKept(self, wsgiserver, monkeypatch):
+        received = {}
+
+        def capture(environ, path, parameters, start_response):
+            received.update(parameters)
+            start_response("200 OK", [])
+            return []
+
+        monkeypatch.setattr(Pyro5.utils.httpgateway, "process_pyro_request", capture)
+        wsgiserver.request(Pyro5.utils.httpgateway.pyro_app, "/pyro/http.ObjectName/method", query_string="message=&param=42")
+        assert received == {"message": "", "param": "42"}
+
     def test_redirect(self, wsgiserver):
         result = wsgiserver.request(Pyro5.utils.httpgateway.pyro_app, "/")
         assert wsgiserver.status == "302 Found"
