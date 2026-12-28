@@ -8,7 +8,9 @@ import time
 import pytest
 import threading
 import os
+import socket
 import sys
+import tempfile
 from io import StringIO
 import Pyro5.core
 import Pyro5.client
@@ -33,6 +35,26 @@ class NSLoopThread(threading.Thread):
             self.nameserver.requestLoop()
         except CommunicationError:
             pass  # ignore pyro communication errors
+
+
+@pytest.mark.network
+@pytest.mark.skipif(not hasattr(socket, "AF_UNIX"), reason="requires unix domain sockets")
+def testResolveViaNameServerOnUnixSocket():
+    config.POLLTIMEOUT = 0.1
+    with tempfile.TemporaryDirectory() as tmpdir:
+        sockname = os.path.join(tmpdir, "ns.sock")
+        _, daemon, _ = Pyro5.nameserver.start_ns(unixsocket=sockname)
+        thread = NSLoopThread(daemon)
+        thread.start()
+        thread.running.wait()
+        try:
+            daemon.nameserver.register("test.unixns", "PYRO:obj@localhost:4444", metadata={"unixns-tag"})
+            expected = Pyro5.core.URI("PYRO:obj@localhost:4444")
+            assert Pyro5.core.resolve("PYRONAME:test.unixns@./u:" + sockname) == expected
+            assert Pyro5.core.resolve("PYROMETA:unixns-tag@./u:" + sockname) == expected
+        finally:
+            daemon.shutdown()
+            thread.join()
 
 
 class TestBCSetup:
