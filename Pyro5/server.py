@@ -684,9 +684,18 @@ class Daemon(object):
             else:
                 ser.register_type_replacement(type(obj_or_class), _pyro_obj_to_auto_proxy)
         # register the object/class in the mapping
-        self.objectsById[obj_or_class._pyroId] = obj_or_class if not weak else weakref.ref(obj_or_class)
-        if weak: weakref.finalize(obj_or_class,self.unregister,objectId)
+        if weak:
+            ref = weakref.ref(obj_or_class)
+            self.objectsById[objectId] = ref
+            weakref.finalize(obj_or_class, self._unregisterWeak, objectId, ref)
+        else:
+            self.objectsById[objectId] = obj_or_class
         return self.uriFor(objectId)
+
+    def _unregisterWeak(self, objectId, ref):
+        """unregister a garbage collected object, unless its id belongs to another object by now"""
+        if self.objectsById.get(objectId) is ref:
+            self.unregister(objectId)
 
     def unregister(self, objectOrId):
         """
