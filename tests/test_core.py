@@ -29,6 +29,13 @@ class TestCore:
         assert u1 == u2
         assert u1 is not u2
 
+    def test_uri_empty_host(self):
+        # a location with a port but no host is invalid; it used to be
+        # accepted and then silently dropped from str(uri)
+        for uri in ("PYRO:obj@:1234", "PYRONAME:obj@:", "PYROMETA:a@:1234"):
+            with pytest.raises(Pyro5.errors.PyroError):
+                Pyro5.core.URI(uri)
+
     def test_unix_uri(self):
         p = Pyro5.core.URI("PYRO:12345@./u:/tmp/sockname")
         assert p.object == "12345"
